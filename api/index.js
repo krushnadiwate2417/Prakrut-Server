@@ -9,9 +9,12 @@ validateEnv();
 const connectDB = require('../src/shared/config/db');
 const app = require('../src/app');
 
-// Serverless database connection middleware
+// Wrap Express app so DB connects BEFORE any route handler runs.
+// Using app.use() would append the middleware after all routes
+// already registered in app.js, causing the buffering timeout.
 let isConnected = false;
-app.use(async (req, res, next) => {
+
+module.exports = async (req, res) => {
   if (!isConnected) {
     try {
       await connectDB();
@@ -21,7 +24,5 @@ app.use(async (req, res, next) => {
       return res.status(500).json({ status: 'error', message: 'Database connection failed' });
     }
   }
-  next();
-});
-
-module.exports = app;
+  return app(req, res);
+};
