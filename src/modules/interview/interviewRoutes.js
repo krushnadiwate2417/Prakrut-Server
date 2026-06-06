@@ -17,7 +17,7 @@ router.post('/:id/results/:submissionId/evaluate', requireRole('organization'), 
 
 // Candidate-only routes
 router.post('/adaptive/next', requireRole('candidate'), ctrl.generateAdaptiveQuestion);
-router.post('/:id/submit', requireRole('candidate'), requireCredits(5), ctrl.submitInterview);
+router.post('/:id/submit', requireRole('candidate'), ctrl.submitInterview);
 
 // Shared routes
 router.get('/',    ctrl.getInterviews);
