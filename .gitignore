@@ -1,4 +1,23 @@
+# Dependencies
 node_modules/
-config.env
+
+# Environment files (NEVER commit secrets)
 .env
+config.env
+*.env.local
+
+# Build output
+dist/
+build/
+
+# Logs
 *.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
