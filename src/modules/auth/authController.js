@@ -35,7 +35,7 @@ exports.register = asyncHandler(async (req, res, next) => {
 
   let user;
   if (role === 'candidate') {
-    user = await Candidate.create({ name, email, password });
+    user = await Candidate.create({ name, email, password, credits: 15 });
   } else {
     user = await Organization.create({ name: companyName, email, password, companyName });
   }
