@@ -7,15 +7,15 @@ const { evaluateSubmission } = require('../ai/evaluationService');
 const { asyncHandler } = require('../../shared/middleware/errorHandler');
 const AppError = require('../../shared/utils/AppError');
 
-/** POST /api/v1/interviews — org creates interview */
+
 exports.createInterview = asyncHandler(async (req, res) => {
-  const { title, description, role, scheduledAt, duration, accessType, questions } = req.body;
+  const { title, description, role, scheduledAt, duration, accessType, questions, startDate, endDate } = req.body;
 
   if (!title || !role) throw new AppError('Title and role are required.', 400);
 
   const interview = await Interview.create({
     organizationId: req.user.id,
-    title, description, role, scheduledAt, duration, accessType,
+    title, description, role, scheduledAt, duration, accessType, startDate, endDate,
     questions: questions || [],
   });
 
@@ -26,7 +26,7 @@ exports.createInterview = asyncHandler(async (req, res) => {
   });
 });
 
-/** GET /api/v1/interviews — list interviews (org sees own, candidate sees public) */
+
 exports.getInterviews = asyncHandler(async (req, res) => {
   let filter = {};
 
@@ -47,16 +47,40 @@ exports.getInterviews = asyncHandler(async (req, res) => {
   });
 });
 
-/** GET /api/v1/interviews/:id */
+
 exports.getInterview = asyncHandler(async (req, res) => {
   const interview = await Interview.findById(req.params.id)
     .populate('organizationId', 'companyName email');
   if (!interview) throw new AppError('Interview not found.', 404);
 
+  if (req.user.role === 'candidate') {
+    const now = new Date();
+    if (interview.startDate && now < new Date(interview.startDate)) {
+      throw new AppError(`This interview has not started yet. It will be available from ${new Date(interview.startDate).toLocaleString()}.`, 403);
+    }
+    let deadline = interview.endDate;
+    if (!deadline) {
+      const Candidate = require('../user/candidateModel');
+      const candidate = await Candidate.findById(req.user.id);
+      if (candidate) {
+        const invitation = await Invitation.findOne({
+          interviewId: interview._id,
+          candidateEmail: candidate.email.toLowerCase(),
+        });
+        if (invitation) {
+          deadline = invitation.expiresAt;
+        }
+      }
+    }
+    if (deadline && now > new Date(deadline)) {
+      throw new AppError('This interview has ended and is no longer accepting submissions.', 403);
+    }
+  }
+
   res.status(200).json({ status: 'success', data: { interview } });
 });
 
-/** PUT /api/v1/interviews/:id — org updates (questions, schedule, etc.) */
+
 exports.updateInterview = asyncHandler(async (req, res) => {
   const interview = await Interview.findOneAndUpdate(
     { _id: req.params.id, organizationId: req.user.id },
@@ -68,7 +92,7 @@ exports.updateInterview = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data: { interview } });
 });
 
-/** POST /api/v1/interviews/:id/invite — org invites candidates */
+
 exports.inviteCandidates = asyncHandler(async (req, res) => {
   const { emails } = req.body;
   if (!emails || !Array.isArray(emails) || emails.length === 0) {
@@ -105,7 +129,7 @@ exports.inviteCandidates = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data: { results } });
 });
 
-/** POST /api/v1/interviews/:id/submit — candidate submits answers */
+
 exports.submitInterview = asyncHandler(async (req, res) => {
   const { answers } = req.body;
   if (!answers || answers.length === 0) throw new AppError('Answers are required.', 400);
@@ -113,16 +137,24 @@ exports.submitInterview = asyncHandler(async (req, res) => {
   const interview = await Interview.findById(req.params.id);
   if (!interview) throw new AppError('Interview not found.', 404);
 
-  // Find the candidate to get their email address
+  const now = new Date();
+  if (interview.startDate && now < new Date(interview.startDate)) {
+    throw new AppError('This interview has not started yet.', 403);
+  }
+
   const Candidate = require('../user/candidateModel');
   const candidate = await Candidate.findById(req.user.id);
   if (!candidate) throw new AppError('Candidate not found.', 404);
 
-  // Check if there is an invitation for this candidate and interview
   const invitation = await Invitation.findOne({
     interviewId: interview._id,
     candidateEmail: candidate.email.toLowerCase(),
   });
+
+  const deadline = interview.endDate || (invitation && invitation.expiresAt);
+  if (deadline && now > new Date(deadline)) {
+    throw new AppError('This interview has ended and is no longer accepting submissions.', 403);
+  }
 
   if (invitation && invitation.status === 'completed') {
     throw new AppError('You have already completed this interview.', 400);
@@ -137,13 +169,13 @@ exports.submitInterview = asyncHandler(async (req, res) => {
     submittedAt: new Date(),
   });
 
-  // Mark invitation as completed
+  
   if (invitation) {
     invitation.status = 'completed';
     await invitation.save();
   }
 
-  // Trigger async AI evaluation (don't block the response)
+  
   evaluateSubmission(submission._id).catch(console.error);
 
   res.status(201).json({
@@ -153,7 +185,7 @@ exports.submitInterview = asyncHandler(async (req, res) => {
   });
 });
 
-/** GET /api/v1/interviews/:id/results — org views all submissions */
+
 exports.getResults = asyncHandler(async (req, res) => {
   const results = await Submission.find({
     interviewId: req.params.id,
@@ -168,7 +200,7 @@ exports.getResults = asyncHandler(async (req, res) => {
   });
 });
 
-/** GET /api/v1/interviews/:id/results/:submissionId — org views one submission */
+
 exports.getResultDetail = asyncHandler(async (req, res) => {
   const result = await Submission.findOne({
     _id: req.params.submissionId,
@@ -183,7 +215,7 @@ exports.getResultDetail = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data: { result } });
 });
 
-/** POST /api/v1/interviews/:id/results/:submissionId/evaluate — manually trigger evaluation */
+
 exports.triggerEvaluation = asyncHandler(async (req, res) => {
   const submission = await Submission.findOne({
     _id: req.params.submissionId,
@@ -193,7 +225,7 @@ exports.triggerEvaluation = asyncHandler(async (req, res) => {
 
   if (!submission) throw new AppError('Submission not found.', 404);
 
-  // Trigger evaluation
+  
   evaluateSubmission(submission._id).catch(console.error);
 
   res.status(200).json({
@@ -202,22 +234,22 @@ exports.triggerEvaluation = asyncHandler(async (req, res) => {
   });
 });
 
-/** GET /api/v1/interviews/analytics — org views aggregate analytics */
+
 exports.getAnalytics = asyncHandler(async (req, res) => {
   const organizationId = req.user.id;
 
-  // Aggregate submissions for this organization
+  
   const submissions = await Submission.find({ organizationId });
 
   const totalInterviews = await Interview.countDocuments({ organizationId });
   const totalSubmissions = submissions.length;
 
-  // Filter evaluated submissions for score-based analytics
+  
   const evaluatedSubmissions = submissions.filter(s => s.status === 'evaluated');
 
   let avgScore = 0;
   let recommendationDist = { 'Strong Hire': 0, 'Hire': 0, 'Hold': 0, 'Reject': 0 };
-  let performanceOverTime = []; // { date, avgScore }
+  let performanceOverTime = []; 
 
   if (evaluatedSubmissions.length > 0) {
     const totalScore = evaluatedSubmissions.reduce((sum, s) => sum + (s.evaluation.overallScore || 0), 0);
@@ -230,7 +262,7 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
       }
     });
 
-    // Group by date for "performance over time"
+    
     const grouped = {};
     evaluatedSubmissions.forEach(s => {
       const date = s.submittedAt ? s.submittedAt.toISOString().split('T')[0] : 'Unknown';
@@ -257,7 +289,7 @@ exports.getAnalytics = asyncHandler(async (req, res) => {
   });
 });
 
-/** POST /api/v1/interviews/adaptive/next — generate next adaptive question */
+
 exports.generateAdaptiveQuestion = asyncHandler(async (req, res) => {
   const { role, previousQuestion, previousAnswer, history } = req.body;
   

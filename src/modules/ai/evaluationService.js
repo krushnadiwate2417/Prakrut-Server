@@ -2,7 +2,7 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 const Submission = require('../submission/submissionModel');
 const AppError = require('../../shared/utils/AppError');
 
-// Initialize Gemini
+
 let genAI = null;
 let model = null;
 
@@ -11,9 +11,7 @@ if (process.env.GEMINI_API_KEY) {
   model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
 }
 
-/**
- * Builds the prompt for evaluating a single answer
- */
+
 const buildEvaluationPrompt = (question, answer, role, questionType) => `
 You are an expert technical interviewer evaluating a candidate's answer.
 
@@ -44,10 +42,7 @@ Respond ONLY in this exact JSON format, nothing else, no markdown formatting:
 }
 `;
 
-/**
- * Evaluates an entire submission using Gemini
- * This is meant to be run asynchronously and not block the HTTP response
- */
+
 exports.evaluateSubmission = async (submissionId) => {
   if (!model) {
     console.warn('⚠️ GEMINI_API_KEY not configured. Skipping evaluation.');
@@ -67,7 +62,7 @@ exports.evaluateSubmission = async (submissionId) => {
         ? interview.questions[answer.questionIndex] 
         : { questionText: answer.questionText, type: 'technical', expectedTopics: [] };
 
-      // Skip empty or placeholder answers
+      
       if (!answer.answerText || answer.answerText.trim() === '' || answer.answerText === 'No answer provided') {
         perQuestion.push({
           questionIndex: answer.questionIndex,
@@ -90,7 +85,7 @@ exports.evaluateSubmission = async (submissionId) => {
         const result = await model.generateContent(prompt);
         const text = result.response.text();
         
-        // Extract JSON using regex in case model wraps it in markdown
+        
         const match = text.match(/\{[\s\S]*\}/);
         if (!match) {
           throw new Error('Failed to parse JSON from AI response: ' + text);
@@ -128,14 +123,14 @@ exports.evaluateSubmission = async (submissionId) => {
     const communicationScore = Math.round(totalComm / count);
     const confidenceScore = Math.round(totalConf / count);
 
-    // Determine recommendation
+    
     let recommendation = 'Hold';
     if (overallScore >= 80) recommendation = 'Strong Hire';
     else if (overallScore >= 60) recommendation = 'Hire';
     else if (overallScore >= 40) recommendation = 'Hold';
     else recommendation = 'Reject';
 
-    // Extract overall strengths and weaknesses
+    
     const strengthsSet = new Set();
     const weaknessesSet = new Set();
     perQuestion.forEach(q => {
@@ -143,7 +138,7 @@ exports.evaluateSubmission = async (submissionId) => {
       q.keyTopicsMissed.forEach(t => weaknessesSet.add(t));
     });
 
-    // Update submission with evaluation results
+    
     await Submission.findByIdAndUpdate(submissionId, {
       status: 'evaluated',
       evaluation: {
@@ -151,8 +146,8 @@ exports.evaluateSubmission = async (submissionId) => {
         technicalScore,
         communicationScore,
         confidenceScore,
-        strengths: Array.from(strengthsSet).slice(0, 5), // top 5
-        weaknesses: Array.from(weaknessesSet).slice(0, 5), // top 5
+        strengths: Array.from(strengthsSet).slice(0, 5), 
+        weaknesses: Array.from(weaknessesSet).slice(0, 5), 
         recommendation,
         perQuestion,
         evaluatedAt: new Date(),
@@ -164,6 +159,6 @@ exports.evaluateSubmission = async (submissionId) => {
 
   } catch (err) {
     console.error('❌ Evaluation Service Error:', err);
-    // Mark as failed? We can just keep it as 'submitted' for now or add 'failed'
+    
   }
 };

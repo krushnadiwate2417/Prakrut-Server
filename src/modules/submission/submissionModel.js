@@ -20,7 +20,7 @@ const submissionSchema = new mongoose.Schema({
     index: true,
   },
 
-  // Answers
+  
   answers: [{
     questionIndex: Number,
     questionText:  String,
@@ -28,7 +28,7 @@ const submissionSchema = new mongoose.Schema({
     _id: false,
   }],
 
-  // AI Evaluation (populated after evaluation)
+  
   evaluation: {
     overallScore:       { type: Number, min: 0, max: 100 },
     technicalScore:     { type: Number, min: 0, max: 100 },
@@ -58,7 +58,7 @@ const submissionSchema = new mongoose.Schema({
   submittedAt: Date,
 }, { timestamps: true });
 
-// Allow multiple submissions per candidate/interview
+
 submissionSchema.index({ interviewId: 1, candidateId: 1 });
 
 module.exports = mongoose.model('Submission', submissionSchema);

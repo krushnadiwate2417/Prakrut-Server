@@ -1,8 +1,6 @@
 const jwt = require('jsonwebtoken');
 
-/**
- * Generate access + refresh tokens with role embedded
- */
+
 exports.generateTokens = (userId, role) => {
   const payload = { id: userId, role };
 
@@ -17,25 +15,19 @@ exports.generateTokens = (userId, role) => {
   return { accessToken, refreshToken };
 };
 
-/**
- * Verify and decode any token
- */
+
 exports.verifyToken = (token) => {
   return jwt.verify(token, process.env.JWT_SECRET);
 };
 
-/**
- * Generate short-lived invite token for interview invitations
- */
+
 exports.generateInviteToken = (email, interviewId) => {
   return jwt.sign({ email, interviewId }, process.env.JWT_SECRET, {
     expiresIn: '7d',
   });
 };
 
-/**
- * Verify invite token
- */
+
 exports.verifyInviteToken = (token) => {
   return jwt.verify(token, process.env.JWT_SECRET);
 };

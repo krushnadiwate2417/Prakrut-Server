@@ -1,13 +1,16 @@
 const Candidate = require('./candidateModel');
 const Organization = require('./organizationModel');
+const Admin = require('./adminModel');
 const { asyncHandler } = require('../../shared/middleware/errorHandler');
 const AppError = require('../../shared/utils/AppError');
 
 const getModel = (role) => {
-  return role === 'candidate' ? Candidate : Organization;
+  if (role === 'candidate') return Candidate;
+  if (role === 'admin') return Admin;
+  return Organization;
 };
 
-/** GET /api/v1/users/me */
+
 exports.getProfile = asyncHandler(async (req, res) => {
   const Model = getModel(req.user.role);
   const user = await Model.findById(req.user.id);
@@ -15,7 +18,7 @@ exports.getProfile = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data: { user } });
 });
 
-/** PUT /api/v1/users/me */
+
 exports.updateProfile = asyncHandler(async (req, res) => {
   const allowed = ['name', 'companyName', 'industry', 'website', 'contactPerson', 'phoneNumber', 'description'];
   const updates = {};
@@ -28,7 +31,7 @@ exports.updateProfile = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data: { user } });
 });
 
-/** GET /api/v1/users/me/credits */
+
 exports.getCredits = asyncHandler(async (req, res) => {
   if (req.user.role !== 'candidate') {
     throw new AppError('Only candidates have credits.', 400);
@@ -38,7 +41,7 @@ exports.getCredits = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data: { credits: user.credits } });
 });
 
-/** GET /api/v1/users/me/submissions */
+
 exports.getMySubmissions = asyncHandler(async (req, res) => {
   const Submission = require('../submission/submissionModel');
   const submissions = await Submission.find({ candidateId: req.user.id })
@@ -48,7 +51,7 @@ exports.getMySubmissions = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data: { submissions } });
 });
 
-/** GET /api/v1/users/me/submissions/:id */
+
 exports.getMySubmissionDetail = asyncHandler(async (req, res) => {
   const Submission = require('../submission/submissionModel');
   const submission = await Submission.findOne({ _id: req.params.id, candidateId: req.user.id })
@@ -58,7 +61,7 @@ exports.getMySubmissionDetail = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data: { submission } });
 });
 
-/** GET /api/v1/users/me/invitations */
+
 exports.getMyInvitations = asyncHandler(async (req, res) => {
   if (req.user.role !== 'candidate') {
     throw new AppError('Only candidates can have invitations.', 400);

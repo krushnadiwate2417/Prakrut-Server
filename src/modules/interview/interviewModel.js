@@ -19,12 +19,12 @@ const interviewSchema = new mongoose.Schema({
     trim: true,
   },
 
-  // Scheduling
+  
   scheduledAt: { type: Date },
   duration:    { type: Number, default: 30, min: 5, max: 180 },
   expiresAt:   { type: Date },
 
-  // Access control
+  
   accessType: {
     type: String,
     enum: ['public', 'private', 'practice'],
@@ -32,7 +32,7 @@ const interviewSchema = new mongoose.Schema({
   },
   accessCode: { type: String },
 
-  // Questions embedded for performance
+  
   questions: [{
     questionText:   { type: String, required: true },
     type:           { type: String, enum: ['technical', 'behavioral', 'coding', 'hr'], default: 'technical' },
@@ -40,6 +40,8 @@ const interviewSchema = new mongoose.Schema({
     expectedTopics: [String],
   }],
 
+  startDate: { type: Date },
+  endDate: { type: Date },
   isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 

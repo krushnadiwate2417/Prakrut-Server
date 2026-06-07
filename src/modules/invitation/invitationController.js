@@ -3,18 +3,18 @@ const Interview = require('../interview/interviewModel');
 const { asyncHandler } = require('../../shared/middleware/errorHandler');
 const AppError = require('../../shared/utils/AppError');
 
-/** GET /api/v1/invitations/validate/:token */
+
 exports.validateInvitation = asyncHandler(async (req, res) => {
   const { token } = req.params;
 
-  // 1. Find invitation by token
+  
   const invitation = await Invitation.findOne({ inviteToken: token });
   
   if (!invitation) {
     throw new AppError('Invalid or expired invitation token.', 404);
   }
 
-  // 2. Check expiration
+  
   if (invitation.expiresAt && invitation.expiresAt < Date.now()) {
     invitation.status = 'expired';
     await invitation.save();
@@ -25,7 +25,7 @@ exports.validateInvitation = asyncHandler(async (req, res) => {
     throw new AppError('This interview has already been completed.', 400);
   }
 
-  // 3. Find the associated interview
+  
   const interview = await Interview.findById(invitation.interviewId)
     .populate('organizationId', 'companyName');
 
@@ -33,7 +33,15 @@ exports.validateInvitation = asyncHandler(async (req, res) => {
     throw new AppError('The associated interview is no longer active.', 404);
   }
 
-  // 4. Update status to 'started' if pending
+  const now = new Date();
+  if (interview.startDate && now < new Date(interview.startDate)) {
+    throw new AppError(`This interview has not started yet. It will be available from ${new Date(interview.startDate).toLocaleString()}.`, 403);
+  }
+  if (interview.endDate && now > new Date(interview.endDate)) {
+    throw new AppError('This interview has ended and is no longer accepting submissions.', 403);
+  }
+
+  
   if (invitation.status === 'pending') {
     invitation.status = 'started';
     await invitation.save();

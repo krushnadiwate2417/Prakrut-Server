@@ -1,10 +1,7 @@
 const { verifyToken } = require('../utils/tokenUtils');
 const AppError = require('../utils/AppError');
 
-/**
- * Authenticate any user (candidate or organization)
- * Attaches { id, role } to req.user
- */
+
 exports.authenticate = (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -28,9 +25,7 @@ exports.authenticate = (req, res, next) => {
   }
 };
 
-/**
- * Optional auth — sets req.user if token present, otherwise continues
- */
+
 exports.optionalAuth = (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -40,15 +35,12 @@ exports.optionalAuth = (req, res, next) => {
       req.user = { id: decoded.id, role: decoded.role };
     }
   } catch (e) {
-    // Silently continue without auth
+    
   }
   next();
 };
 
-/**
- * Role-based access control
- * Usage: requireRole('organization') or requireRole('candidate', 'organization')
- */
+
 exports.requireRole = (...roles) => (req, res, next) => {
   if (!req.user) {
     return next(new AppError('Authentication required.', 401));
@@ -59,9 +51,7 @@ exports.requireRole = (...roles) => (req, res, next) => {
   next();
 };
 
-/**
- * Credit check middleware — deducts atomically
- */
+
 exports.requireCredits = (cost) => async (req, res, next) => {
   const Candidate = require('../../modules/user/candidateModel');
 

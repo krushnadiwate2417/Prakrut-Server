@@ -26,5 +26,5 @@ const practiceInterviewSchema = new mongoose.Schema({
   }]
 }, { timestamps: true });
 
-// Export exactly under the name practiceInterviews
+
 module.exports = mongoose.model('practiceInterviews', practiceInterviewSchema);
